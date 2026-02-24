@@ -26,6 +26,49 @@
 
   canvas { display: block; }
 
+  /* HUD */
+  .hud {
+    position: fixed;
+    top: 28px;
+    right: 32px;
+    z-index: 20;
+    display: flex;
+    align-items: baseline;
+    gap: 20px;
+    font-family: 'Geist Mono', monospace;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .hud.visible { opacity: 1; }
+
+  .hud-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+
+  .hud-label {
+    font-size: 10px;
+    font-weight: 400;
+    color: #484f58;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .hud-value {
+    font-size: 20px;
+    font-weight: 500;
+    color: #e6edf3;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hud-value.best {
+    color: #F04006;
+  }
+
   .overlay {
     position: absolute;
     inset: 0;
@@ -41,6 +84,18 @@
 </head>
 <body>
 <div id="canvas-container"></div>
+
+<div class="hud" id="hud">
+  <div class="hud-item">
+    <div class="hud-label">Time</div>
+    <div class="hud-value" id="hud-time">0.00</div>
+  </div>
+  <div class="hud-item">
+    <div class="hud-label">Best</div>
+    <div class="hud-value best" id="hud-best">—</div>
+  </div>
+</div>
+
 <div class="overlay"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
@@ -253,6 +308,39 @@
     hoverRow = -999;
   });
 
+  // --- GAME STATE ---
+  var gameStarted = false;
+  var gameTimer = 0;
+  var gameComplete = false;
+  var bestTime = null;
+  var totalTextCubes = 0;
+
+  for (var i = 0; i < totalCubes; i++) {
+    if (isTextCube[i]) totalTextCubes++;
+  }
+
+  var hudEl = document.getElementById('hud');
+  var hudTimeEl = document.getElementById('hud-time');
+  var hudBestEl = document.getElementById('hud-best');
+
+  function resetGame() {
+    gameStarted = false;
+    gameTimer = 0;
+    gameComplete = false;
+    hudTimeEl.textContent = '0.00';
+    hudEl.classList.remove('visible');
+    for (var i = 0; i < totalCubes; i++) {
+      locked[i] = 0;
+      flashTime[i] = 0;
+    }
+  }
+
+  window.addEventListener('keydown', function(e) {
+    if (e.key === 'r' || e.key === 'R') {
+      resetGame();
+    }
+  });
+
   // --- RENDER LOOP ---
   var prevTime = 0;
 
@@ -261,6 +349,24 @@
     t *= 0.001;
     var dt = Math.min(t - prevTime, 0.05);
     prevTime = t;
+
+    // Game timer
+    if (gameStarted && !gameComplete) {
+      gameTimer += dt;
+      hudTimeEl.textContent = gameTimer.toFixed(2);
+
+      var lockedCount = 0;
+      for (var j = 0; j < totalCubes; j++) {
+        if (isTextCube[j] && locked[j]) lockedCount++;
+      }
+      if (lockedCount >= totalTextCubes) {
+        gameComplete = true;
+        if (bestTime === null || gameTimer < bestTime) {
+          bestTime = gameTimer;
+          hudBestEl.textContent = bestTime.toFixed(2);
+        }
+      }
+    }
 
     for (var i = 0; i < totalCubes; i++) {
       var col = Math.floor(i / ROWS);
@@ -287,6 +393,12 @@
       // Fast rise, slow decay
       var speed = target > currentHeights[i] ? 0.14 : 0.025;
       currentHeights[i] += (target - currentHeights[i]) * speed;
+
+      // Start game on first hover near text cubes
+      if (isTextCube[i] && !gameStarted && !gameComplete && hoverInfluence > 0.1) {
+        gameStarted = true;
+        hudEl.classList.add('visible');
+      }
 
       // Lock check
       if (isTextCube[i] && !locked[i] && hoverInfluence > 0.8 && currentHeights[i] >= LOCK_THRESHOLD) {
