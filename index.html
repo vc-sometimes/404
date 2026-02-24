@@ -187,6 +187,38 @@
   var textColorBright = new THREE.Color(0xFF6B3D);
   var bgColor = new THREE.Color(0x1e2230);
 
+  // --- PERLIN NOISE (for ambient background) ---
+  var perm = new Uint8Array(512);
+  (function() {
+    var p = [];
+    for (var i = 0; i < 256; i++) p[i] = i;
+    for (var i = 255; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = p[i]; p[i] = p[j]; p[j] = tmp;
+    }
+    for (var i = 0; i < 512; i++) perm[i] = p[i & 255];
+  })();
+
+  function fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+  function lerp(a, b, t) { return a + t * (b - a); }
+  function grad(hash, x, y) {
+    var h = hash & 3;
+    var u = h < 2 ? x : y;
+    var v = h < 2 ? y : x;
+    return ((h & 1) ? -u : u) + ((h & 2) ? -v : v);
+  }
+  function noise2d(x, y) {
+    var X = Math.floor(x) & 255, Y = Math.floor(y) & 255;
+    x -= Math.floor(x); y -= Math.floor(y);
+    var u = fade(x), v = fade(y);
+    var A = perm[X] + Y, B = perm[X + 1] + Y;
+    return lerp(
+      lerp(grad(perm[A], x, y), grad(perm[B], x - 1, y), u),
+      lerp(grad(perm[A + 1], x, y - 1), grad(perm[B + 1], x - 1, y - 1), u),
+      v
+    );
+  }
+
   // --- RENDER LOOP ---
   var prevTime = 0;
 
@@ -200,7 +232,15 @@
       var col = Math.floor(i / ROWS);
       var row = i % ROWS;
 
-      currentHeights[i] += (targetHeights[i] - currentHeights[i]) * 0.08;
+      var target;
+      if (isTextCube[i]) {
+        target = TEXT_HEIGHT;
+      } else {
+        var n = noise2d(col * 0.08 + t * 0.15, row * 0.08 + t * 0.1);
+        target = BASE_HEIGHT + Math.abs(n) * 0.35;
+      }
+
+      currentHeights[i] += (target - currentHeights[i]) * 0.08;
 
       dummy.position.set(offsetX + col * GAP, 0, offsetZ + row * GAP);
       dummy.scale.set(1, Math.max(currentHeights[i], 0.02), 1);
@@ -211,7 +251,9 @@
         var pulse = Math.sin(t * 2 + col * 0.2) * 0.5 + 0.5;
         tempColor.copy(textColor).lerp(textColorBright, pulse * 0.15);
       } else {
+        var n2 = noise2d(col * 0.1 + t * 0.05, row * 0.1);
         tempColor.copy(bgColor);
+        if (n2 > 0.1) tempColor.lerp(new THREE.Color(0x282d3a), n2 * 0.5);
       }
 
       mesh.setColorAt(i, tempColor);
