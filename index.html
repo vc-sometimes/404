@@ -80,6 +80,97 @@
     padding-bottom: 8vh;
     pointer-events: none;
   }
+
+  .error-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #F04006;
+    background: #F0400612;
+    border: 1px solid #F0400620;
+    border-radius: 100px;
+    padding: 6px 16px;
+    margin-bottom: 16px;
+    opacity: 0;
+  }
+
+  .error-badge::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    background: #F04006;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .error-heading {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: #e6edf3;
+    opacity: 0;
+    margin-bottom: 10px;
+  }
+
+  .error-desc {
+    font-size: 15px;
+    font-weight: 400;
+    color: #7d8590;
+    max-width: 380px;
+    text-align: center;
+    line-height: 1.6;
+    opacity: 0;
+    margin-bottom: 8px;
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+    opacity: 0;
+  }
+
+  .btn-primary {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+    background: #F04006;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 22px;
+    cursor: pointer;
+    pointer-events: all;
+    transition: background 0.2s, transform 0.2s;
+  }
+
+  .btn-primary:hover {
+    background: #d83a05;
+    transform: translateY(-1px);
+  }
+
+  .btn-secondary {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    color: #7d8590;
+    background: #12151a;
+    border: 1px solid #1e2228;
+    border-radius: 8px;
+    padding: 9px 22px;
+    cursor: pointer;
+    pointer-events: all;
+    transition: color 0.2s, border-color 0.2s, background 0.2s;
+  }
+
+  .btn-secondary:hover {
+    color: #e6edf3;
+    border-color: #484f58;
+    background: #171b22;
+  }
 </style>
 </head>
 <body>
@@ -96,9 +187,18 @@
   </div>
 </div>
 
-<div class="overlay"></div>
+<div class="overlay">
+  <div class="error-badge">Error 404</div>
+  <h1 class="error-heading">Page not found.</h1>
+  <p class="error-desc">Whatever you were looking for has either moved or never existed. Let's get you back on track.</p>
+  <div class="actions">
+    <a href="/" class="btn-primary">Go home</a>
+    <a href="javascript:history.back()" class="btn-secondary">Go back</a>
+  </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/motion@11.15.0/dist/motion.js"></script>
 <script>
 (function() {
   // --- 404 GLYPH MAP ---
