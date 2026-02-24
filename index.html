@@ -46,6 +46,60 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
 (function() {
+  // --- 404 GLYPH MAP ---
+  var glyphs = {
+    '4': [
+      [1,0,0,1,0],
+      [1,0,0,1,0],
+      [1,0,0,1,0],
+      [1,1,1,1,1],
+      [0,0,0,1,0],
+      [0,0,0,1,0],
+      [0,0,0,1,0]
+    ],
+    '0': [
+      [0,1,1,1,0],
+      [1,0,0,0,1],
+      [1,0,0,1,1],
+      [1,0,1,0,1],
+      [1,1,0,0,1],
+      [1,0,0,0,1],
+      [0,1,1,1,0]
+    ]
+  };
+
+  var TEXT_COLS = 17;
+  var TEXT_ROWS = 7;
+
+  function getTextBitmap() {
+    var bitmap = [];
+    for (var r = 0; r < TEXT_ROWS; r++) {
+      bitmap[r] = [];
+      for (var c = 0; c < TEXT_COLS; c++) bitmap[r][c] = 0;
+    }
+    var chars = ['4','0','4'];
+    var offsets = [0, 6, 12];
+    for (var ci = 0; ci < chars.length; ci++) {
+      var g = glyphs[chars[ci]];
+      for (var r = 0; r < 7; r++)
+        for (var c = 0; c < 5; c++)
+          bitmap[r][offsets[ci] + c] = g[r][c];
+    }
+    return bitmap;
+  }
+
+  var textBitmap = getTextBitmap();
+
+  // --- GRID CONFIG ---
+  var PAD = 8;
+  var COLS = TEXT_COLS + PAD * 2;
+  var ROWS = TEXT_ROWS + PAD * 2;
+  var CUBE_SIZE = 0.75;
+  var GAP = 1.0;
+  var TEXT_HEIGHT = 3.0;
+  var BASE_HEIGHT = 0.1;
+
+  // --- THREE.JS SETUP ---
   var container = document.getElementById('canvas-container');
   var W = window.innerWidth, H = window.innerHeight;
 
@@ -77,11 +131,98 @@
   accentLight.position.set(-20, 30, -10);
   scene.add(accentLight);
 
-  function animate() {
-    requestAnimationFrame(animate);
+  // --- INSTANCED MESH ---
+  var totalCubes = COLS * ROWS;
+  var geo = new THREE.BoxGeometry(CUBE_SIZE, 1, CUBE_SIZE);
+  geo.translate(0, 0.5, 0);
+  var mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  var mesh = new THREE.InstancedMesh(geo, mat, totalCubes);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(mesh);
+
+  var tempColor = new THREE.Color();
+  for (var i = 0; i < totalCubes; i++) {
+    mesh.setColorAt(i, tempColor.set(0x1e2230));
+  }
+  mesh.instanceColor.needsUpdate = true;
+
+  // --- STATE ---
+  var dummy = new THREE.Object3D();
+  var currentHeights = new Float32Array(totalCubes);
+  var targetHeights = new Float32Array(totalCubes);
+  var cubePhases = new Float32Array(totalCubes);
+  var isTextCube = new Uint8Array(totalCubes);
+
+  var offsetX = -(COLS * GAP) / 2;
+  var offsetZ = -(ROWS * GAP) / 2;
+
+  for (var i = 0; i < totalCubes; i++) {
+    var col = Math.floor(i / ROWS);
+    var row = i % ROWS;
+    var textCol = col - PAD;
+    var textRow = row - PAD;
+
+    currentHeights[i] = 0;
+
+    if (textCol >= 0 && textCol < TEXT_COLS && textRow >= 0 && textRow < TEXT_ROWS) {
+      if (textBitmap[textRow][textCol]) {
+        isTextCube[i] = 1;
+        targetHeights[i] = TEXT_HEIGHT;
+        var cx = TEXT_COLS / 2;
+        var cy = TEXT_ROWS / 2;
+        var dist = Math.sqrt((textCol - cx) * (textCol - cx) + (textRow - cy) * (textRow - cy));
+        cubePhases[i] = dist * 0.08;
+      } else {
+        isTextCube[i] = 0;
+        targetHeights[i] = BASE_HEIGHT;
+      }
+    } else {
+      isTextCube[i] = 0;
+      targetHeights[i] = BASE_HEIGHT;
+    }
+  }
+
+  // --- COLORS ---
+  var textColor = new THREE.Color(0xF04006);
+  var textColorBright = new THREE.Color(0xFF6B3D);
+  var bgColor = new THREE.Color(0x1e2230);
+
+  // --- RENDER LOOP ---
+  var prevTime = 0;
+
+  function animateLoop(t) {
+    requestAnimationFrame(animateLoop);
+    t *= 0.001;
+    var dt = Math.min(t - prevTime, 0.05);
+    prevTime = t;
+
+    for (var i = 0; i < totalCubes; i++) {
+      var col = Math.floor(i / ROWS);
+      var row = i % ROWS;
+
+      currentHeights[i] += (targetHeights[i] - currentHeights[i]) * 0.08;
+
+      dummy.position.set(offsetX + col * GAP, 0, offsetZ + row * GAP);
+      dummy.scale.set(1, Math.max(currentHeights[i], 0.02), 1);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+
+      if (isTextCube[i]) {
+        var pulse = Math.sin(t * 2 + col * 0.2) * 0.5 + 0.5;
+        tempColor.copy(textColor).lerp(textColorBright, pulse * 0.15);
+      } else {
+        tempColor.copy(bgColor);
+      }
+
+      mesh.setColorAt(i, tempColor);
+    }
+
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor.needsUpdate = true;
     renderer.render(scene, camera);
   }
-  requestAnimationFrame(animate);
+
+  requestAnimationFrame(animateLoop);
 
   window.addEventListener('resize', function() {
     W = window.innerWidth;
