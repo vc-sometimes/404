@@ -42,5 +42,59 @@
 <body>
 <div id="canvas-container"></div>
 <div class="overlay"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(function() {
+  var container = document.getElementById('canvas-container');
+  var W = window.innerWidth, H = window.innerHeight;
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0a0c10);
+  scene.fog = new THREE.FogExp2(0x0a0c10, 0.008);
+
+  var aspect = W / H;
+  var viewSize = 28;
+  var camera = new THREE.OrthographicCamera(
+    -viewSize * aspect / 2, viewSize * aspect / 2,
+    viewSize / 2, -viewSize / 2, -100, 200
+  );
+  camera.position.set(40, 40, 40);
+  camera.lookAt(0, 0, 0);
+
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(W, H);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+
+  var dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
+  dirLight.position.set(30, 50, 20);
+  scene.add(dirLight);
+
+  var accentLight = new THREE.DirectionalLight(0xF04006, 0.2);
+  accentLight.position.set(-20, 30, -10);
+  scene.add(accentLight);
+
+  function animate() {
+    requestAnimationFrame(animate);
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(animate);
+
+  window.addEventListener('resize', function() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    aspect = W / H;
+    camera.left = -viewSize * aspect / 2;
+    camera.right = viewSize * aspect / 2;
+    camera.top = viewSize / 2;
+    camera.bottom = -viewSize / 2;
+    camera.updateProjectionMatrix();
+    renderer.setSize(W, H);
+  });
+})();
+</script>
 </body>
 </html>
