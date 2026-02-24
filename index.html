@@ -219,6 +219,33 @@
     );
   }
 
+  // --- MOUSE INTERACTION ---
+  var raycaster = new THREE.Raycaster();
+  var mouseNDC = new THREE.Vector2(-999, -999);
+  var hoverCol = -999, hoverRow = -999;
+  var HOVER_RADIUS = 5;
+
+  var groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  var planeIntersect = new THREE.Vector3();
+
+  container.addEventListener('mousemove', function(e) {
+    mouseNDC.x = (e.clientX / W) * 2 - 1;
+    mouseNDC.y = -(e.clientY / H) * 2 + 1;
+
+    raycaster.setFromCamera(mouseNDC, camera);
+    raycaster.ray.intersectPlane(groundPlane, planeIntersect);
+
+    if (planeIntersect) {
+      hoverCol = (planeIntersect.x - offsetX) / GAP;
+      hoverRow = (planeIntersect.z - offsetZ) / GAP;
+    }
+  });
+
+  container.addEventListener('mouseleave', function() {
+    hoverCol = -999;
+    hoverRow = -999;
+  });
+
   // --- RENDER LOOP ---
   var prevTime = 0;
 
@@ -233,14 +260,23 @@
       var row = i % ROWS;
 
       var target;
+      var hoverInfluence = 0;
       if (isTextCube[i]) {
-        target = TEXT_HEIGHT;
+        // Rise only near cursor
+        var dx = col - hoverCol;
+        var dz = row - hoverRow;
+        var dist = Math.sqrt(dx * dx + dz * dz);
+        hoverInfluence = Math.max(0, 1 - dist / HOVER_RADIUS);
+        hoverInfluence = hoverInfluence * hoverInfluence * (3 - 2 * hoverInfluence);
+        target = BASE_HEIGHT + (TEXT_HEIGHT - BASE_HEIGHT) * hoverInfluence;
       } else {
         var n = noise2d(col * 0.08 + t * 0.15, row * 0.08 + t * 0.1);
         target = BASE_HEIGHT + Math.abs(n) * 0.35;
       }
 
-      currentHeights[i] += (target - currentHeights[i]) * 0.08;
+      // Fast rise, slow decay
+      var speed = target > currentHeights[i] ? 0.14 : 0.025;
+      currentHeights[i] += (target - currentHeights[i]) * speed;
 
       dummy.position.set(offsetX + col * GAP, 0, offsetZ + row * GAP);
       dummy.scale.set(1, Math.max(currentHeights[i], 0.02), 1);
@@ -250,6 +286,9 @@
       if (isTextCube[i]) {
         var pulse = Math.sin(t * 2 + col * 0.2) * 0.5 + 0.5;
         tempColor.copy(textColor).lerp(textColorBright, pulse * 0.15);
+        if (hoverInfluence > 0.01) {
+          tempColor.lerp(textColorBright, hoverInfluence * 0.6);
+        }
       } else {
         var n2 = noise2d(col * 0.1 + t * 0.05, row * 0.1);
         tempColor.copy(bgColor);
