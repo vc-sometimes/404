@@ -183,8 +183,15 @@
   }
 
   // --- COLORS ---
+  // --- LOCK STATE ---
+  var locked = new Uint8Array(totalCubes);
+  var flashTime = new Float32Array(totalCubes);
+  var LOCK_THRESHOLD = TEXT_HEIGHT * 0.92;
+  var FLASH_DURATION = 0.4;
+
   var textColor = new THREE.Color(0xF04006);
   var textColorBright = new THREE.Color(0xFF6B3D);
+  var flashColor = new THREE.Color(0xffffff);
   var bgColor = new THREE.Color(0x1e2230);
 
   // --- PERLIN NOISE (for ambient background) ---
@@ -262,13 +269,16 @@
       var target;
       var hoverInfluence = 0;
       if (isTextCube[i]) {
-        // Rise only near cursor
-        var dx = col - hoverCol;
-        var dz = row - hoverRow;
-        var dist = Math.sqrt(dx * dx + dz * dz);
-        hoverInfluence = Math.max(0, 1 - dist / HOVER_RADIUS);
-        hoverInfluence = hoverInfluence * hoverInfluence * (3 - 2 * hoverInfluence);
-        target = BASE_HEIGHT + (TEXT_HEIGHT - BASE_HEIGHT) * hoverInfluence;
+        if (locked[i]) {
+          target = TEXT_HEIGHT;
+        } else {
+          var dx = col - hoverCol;
+          var dz = row - hoverRow;
+          var dist = Math.sqrt(dx * dx + dz * dz);
+          hoverInfluence = Math.max(0, 1 - dist / HOVER_RADIUS);
+          hoverInfluence = hoverInfluence * hoverInfluence * (3 - 2 * hoverInfluence);
+          target = BASE_HEIGHT + (TEXT_HEIGHT - BASE_HEIGHT) * hoverInfluence;
+        }
       } else {
         var n = noise2d(col * 0.08 + t * 0.15, row * 0.08 + t * 0.1);
         target = BASE_HEIGHT + Math.abs(n) * 0.35;
@@ -278,6 +288,13 @@
       var speed = target > currentHeights[i] ? 0.14 : 0.025;
       currentHeights[i] += (target - currentHeights[i]) * speed;
 
+      // Lock check
+      if (isTextCube[i] && !locked[i] && hoverInfluence > 0.8 && currentHeights[i] >= LOCK_THRESHOLD) {
+        locked[i] = 1;
+        flashTime[i] = t;
+        currentHeights[i] = TEXT_HEIGHT;
+      }
+
       dummy.position.set(offsetX + col * GAP, 0, offsetZ + row * GAP);
       dummy.scale.set(1, Math.max(currentHeights[i], 0.02), 1);
       dummy.updateMatrix();
@@ -286,7 +303,15 @@
       if (isTextCube[i]) {
         var pulse = Math.sin(t * 2 + col * 0.2) * 0.5 + 0.5;
         tempColor.copy(textColor).lerp(textColorBright, pulse * 0.15);
-        if (hoverInfluence > 0.01) {
+
+        if (locked[i]) {
+          var elapsed = t - flashTime[i];
+          if (elapsed < FLASH_DURATION) {
+            var flash = 1 - (elapsed / FLASH_DURATION);
+            flash = flash * flash;
+            tempColor.lerp(flashColor, flash);
+          }
+        } else if (hoverInfluence > 0.01) {
           tempColor.lerp(textColorBright, hoverInfluence * 0.6);
         }
       } else {
